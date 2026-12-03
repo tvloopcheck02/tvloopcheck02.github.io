@@ -10,11 +10,13 @@ video{position:fixed;top:0;left:0;width:100%;height:100%;object-fit:contain;back
 #b{display:none}
 #start{position:fixed;top:0;left:0;width:100%;height:100%;display:none;background:#000;color:#fff;
 font-family:Arial,sans-serif;font-size:8vw;text-align:center;cursor:pointer;border:0;z-index:10}
+#msg{position:fixed;left:2vw;bottom:2vh;color:#888;font-family:Arial,sans-serif;font-size:3vw;z-index:5}
 </style>
 </head>
 <body>
-<video id="a" muted playsinline preload="auto"></video>
-<video id="b" muted playsinline preload="auto"></video>
+<video id="a" src="video1.mp4" muted playsinline preload="auto"></video>
+<video id="b" muted playsinline preload="none"></video>
+<div id="msg">&#1047;&#1072;&#1075;&#1088;&#1091;&#1079;&#1082;&#1072;&#8230;</div>
 <button id="start">OK</button>
 <script>
 // Old-browser safe: no ES6.
@@ -23,13 +25,20 @@ var cur = 0;
 var A = document.getElementById('a');
 var B = document.getElementById('b');
 var btn = document.getElementById('start');
+var msg = document.getElementById('msg');
 var showing = A;
 var waiting = false;
+var primed = false;
 
 function hidden() { return showing === A ? B : A; }
 function nextSrc() { return files[(cur + 1) % files.length]; }
 
-function prime(el) {
+// Load the following clip in the hidden layer so it is ready long before needed.
+function prime() {
+  if (primed) { return; }
+  primed = true;
+  var el = hidden();
+  el.preload = 'auto';
   el.src = nextSrc();
   el.load();
   el.oncanplay = function() {
@@ -47,8 +56,10 @@ function swap() {
   nxt.play();
   showing = nxt;
   cur = (cur + 1) % files.length;
-  // Start loading the following clip right away so it is ready long before needed.
-  prime(old);
+  primed = false;
+  // Prime the next one only once this one is actually playing (old TVs juggle one stream at a time).
+  nxt.onplaying = function() { prime(); };
+  window.setTimeout(function() { if (showing.paused) { showBtn(); } }, 3000);
 }
 
 function onEnded() {
@@ -63,21 +74,25 @@ function onEnded() {
   }
 }
 
-function showBtn() { btn.style.display = 'block'; }
-btn.onclick = function() { btn.style.display = 'none'; showing.muted = true; hidden().muted = true; showing.play(); };
+function showBtn() { btn.style.display = 'block'; msg.style.display = 'none'; }
+function hideMsg() { msg.style.display = 'none'; }
+btn.onclick = function() {
+  btn.style.display = 'none';
+  showing.muted = true;
+  showing.play();
+  window.setTimeout(prime, 2000);
+};
 
 A.onended = onEnded;
 B.onended = onEnded;
 // A broken clip must not stop the loop: skip it.
 A.onerror = function(){ window.setTimeout(swap, 500); };
 B.onerror = function(){ window.setTimeout(swap, 500); };
+// First playback started: hide the loading note and start preloading clip 2.
+A.onplaying = function() { hideMsg(); window.setTimeout(prime, 2000); };
 
-A.src = files[0];
-A.load();
-prime(B);
-
-// If autoplay is blocked, the TV shows one OK button; pressing OK starts the loop.
-window.setTimeout(function(){ if (A.paused) { showBtn(); } }, 1500);
+// If nothing is playing after 8 seconds, the TV is likely blocking autoplay: show the OK button.
+window.setTimeout(function() { if (A.paused) { showBtn(); } }, 8000);
 var p = A.play();
 if (p && p.catch) { p.catch(function(){ showBtn(); }); }
 </script>
