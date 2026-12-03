@@ -6,95 +6,38 @@
 <title>zstyle.tv</title>
 <style>
 html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
-video{position:fixed;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000}
-#b{display:none}
+#v{position:fixed;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000}
 #start{position:fixed;top:0;left:0;width:100%;height:100%;display:none;background:#000;color:#fff;
-font-family:Arial,sans-serif;font-size:8vw;text-align:center;cursor:pointer;border:0;z-index:10}
-#msg{position:fixed;left:2vw;bottom:2vh;color:#888;font-family:Arial,sans-serif;font-size:3vw;z-index:5}
+font-family:Arial,sans-serif;font-size:8vw;text-align:center;cursor:pointer;border:0}
 </style>
 </head>
 <body>
-<video id="a" src="video1.mp4?v=4" muted playsinline preload="auto"></video>
-<video id="b" muted playsinline preload="none"></video>
-<div id="msg">&#1047;&#1072;&#1075;&#1088;&#1091;&#1079;&#1082;&#1072;&#8230;</div>
+<video id="v" src="video1.mp4?v=6" autoplay muted playsinline preload="auto"></video>
 <button id="start">OK</button>
 <script>
-// Old-browser safe: no ES6.
-var files = ['video1.mp4?v=4','video2.mp4?v=4','video3.mp4?v=4','video4.mp4?v=4','video5.mp4?v=4','video6.mp4?v=4'];
+// Old-browser safe: no ES6. Same structure as the proven Netlify page,
+// plus a minimal playlist: advance to the next clip on 'ended'.
+var files = ['video1.mp4?v=6','video2.mp4?v=6','video3.mp4?v=6','video4.mp4?v=6','video5.mp4?v=6','video6.mp4?v=6'];
 var cur = 0;
-var A = document.getElementById('a');
-var B = document.getElementById('b');
+var v = document.getElementById('v');
 var btn = document.getElementById('start');
-var msg = document.getElementById('msg');
-var showing = A;
-var waiting = false;
-var primed = false;
-
-function hidden() { return showing === A ? B : A; }
-function nextSrc() { return files[(cur + 1) % files.length]; }
-
-// Load the following clip in the hidden layer so it is ready long before needed.
-function prime() {
-  if (primed) { return; }
-  primed = true;
-  var el = hidden();
-  el.preload = 'auto';
-  el.src = nextSrc();
-  el.load();
-  el.oncanplay = function() {
-    if (waiting) { waiting = false; swap(); }
-  };
+function tryPlay() {
+  var p = v.play();
+  if (p && p.catch) { p.catch(function(){ showBtn(); }); }
 }
-
-function swap() {
-  var old = showing;
-  var nxt = hidden();
-  old.pause();
-  old.style.display = 'none';
-  nxt.style.display = 'block';
-  try { nxt.currentTime = 0; } catch (e) {}
-  nxt.play();
-  showing = nxt;
+function showBtn() { btn.style.display = 'block'; }
+btn.onclick = function() { btn.style.display = 'none'; v.muted = true; v.play(); };
+// If autoplay is blocked, the TV shows one OK button; pressing OK starts the loop.
+v.addEventListener('error', function(){ showBtn(); });
+window.setTimeout(function(){ if (v.paused) { showBtn(); } }, 1500);
+tryPlay();
+// Playlist: when a clip ends, load the next one and keep going.
+v.addEventListener('ended', function(){
   cur = (cur + 1) % files.length;
-  primed = false;
-  // Prime the next one only once this one is actually playing (old TVs juggle one stream at a time).
-  nxt.onplaying = function() { prime(); };
-  window.setTimeout(function() { if (showing.paused) { showBtn(); } }, 3000);
-}
-
-function onEnded() {
-  var nxt = hidden();
-  if (nxt.readyState >= 3) {
-    swap();
-  } else {
-    // Next clip is not buffered yet: replay the current one instead of a black screen.
-    waiting = true;
-    try { showing.currentTime = 0; } catch (e) {}
-    showing.play();
-  }
-}
-
-function showBtn() { btn.style.display = 'block'; msg.style.display = 'none'; }
-function hideMsg() { msg.style.display = 'none'; }
-btn.onclick = function() {
-  btn.style.display = 'none';
-  showing.muted = true;
-  showing.play();
-  window.setTimeout(prime, 2000);
-};
-
-A.onended = onEnded;
-B.onended = onEnded;
-// A broken clip must not stop the loop: skip it.
-A.onerror = function(){ window.setTimeout(swap, 500); };
-B.onerror = function(){ window.setTimeout(swap, 500); };
-// First playback started: hide the loading note and start preloading clip 2.
-A.onplaying = function() { hideMsg(); window.setTimeout(prime, 2000); };
-
-// If nothing is playing after 8 seconds, the TV is likely blocking autoplay: show the OK button.
-window.setTimeout(function() { if (A.paused) { showBtn(); } }, 8000);
-var p = A.play();
-if (p && p.catch) { p.catch(function(){ showBtn(); }); }
+  v.src = files[cur];
+  if (v.load) { v.load(); }
+  v.play();
+});
 </script>
 </body>
 </html>
