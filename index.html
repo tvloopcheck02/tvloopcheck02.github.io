@@ -12,10 +12,12 @@ font-family:Arial,sans-serif;font-size:8vw;text-align:center;cursor:pointer;bord
 </style>
 </head>
 <body>
-<video id="v" src="2-video1.mp4" autoplay loop muted playsinline preload="auto"></video>
+<video id="v" src="video1.mp4" autoplay muted playsinline preload="auto"></video>
 <button id="start">OK</button>
 <script>
 // Old-browser safe: no ES6.
+var files = ['video1.mp4','video2.mp4','video3.mp4','video4.mp4','video5.mp4','video6.mp4'];
+var idx = 0;
 var v = document.getElementById('v');
 var btn = document.getElementById('start');
 function tryPlay() {
@@ -24,12 +26,18 @@ function tryPlay() {
 }
 function showBtn() { btn.style.display = 'block'; }
 btn.onclick = function() { btn.style.display = 'none'; v.muted = true; v.play(); };
+// Next clip; wraps around to the first one forever.
+function next() {
+  idx = (idx + 1) % files.length;
+  v.src = files[idx];
+  v.play();
+}
+v.addEventListener('ended', next);
+// A broken clip must not stop the loop: skip it.
+v.addEventListener('error', function(){ window.setTimeout(next, 500); });
 // If autoplay is blocked, the TV shows one OK button; pressing OK starts the loop.
-v.addEventListener('error', function(){ showBtn(); });
 window.setTimeout(function(){ if (v.paused) { showBtn(); } }, 1500);
 tryPlay();
-// Extra safety: if the loop attribute is ignored, restart on 'ended'.
-v.addEventListener('ended', function(){ v.currentTime = 0; v.play(); });
 </script>
 </body>
 </html>
